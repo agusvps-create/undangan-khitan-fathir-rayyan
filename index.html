@@ -99,7 +99,7 @@
       </div>
 
       <p class="text-sm text-slate-600 mb-6">
-        Minggu, 27 Desember 2026 &bull; Pukul 10.00 WIB
+        Minggu, 27 Desember 2026 &bull; Pukul 08.00 WIB
       </p>
 
       <button id="open-invitation-btn" type="button" class="w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-semibold text-lg shadow-lg shadow-orange-500/30 transition transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer">
@@ -277,7 +277,7 @@
             <i data-lucide="clock" class="w-5 h-5"></i>
           </div>
           <p class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Waktu</p>
-          <p class="font-display text-lg font-bold text-slate-900 mt-1">10.00 WIB – Selesai</p>
+          <p class="font-display text-lg font-bold text-slate-900 mt-1">08.00 WIB – Selesai</p>
         </div>
 
         <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 text-center">
@@ -463,6 +463,9 @@
     </div>
   </div>
 
+  <!-- Musik Latar (taruh file musik.mp3 sejajar dengan index.html) -->
+  <audio id="bg-music" loop preload="none"></audio>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl bg-slate-900 text-white text-sm font-medium shadow-xl"></div>
 
@@ -471,7 +474,7 @@
       const STORAGE_KEY = 'walimatul_khitan_fathir_rayyan_2026_rsvp';
       // Endpoint Netlify Functions + Blobs (otomatis aktif saat di-deploy ke Netlify):
       const RSVP_API_URL = '/.netlify/functions/rsvp';
-      const EVENT_TARGET = new Date('2026-12-27T10:00:00+07:00').getTime();
+      const EVENT_TARGET = new Date('2026-12-27T08:00:00+07:00').getTime();
 
       const defaultHostWelcome = [
         {
@@ -637,7 +640,7 @@
         melodyTimer = setTimeout(playNextNote, 620);
       }
 
-      function startMusic() {
+      function startFallbackMelody() {
         try {
           if (!audioCtx) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -645,16 +648,35 @@
             audioCtx = new Ctx();
           }
           if (audioCtx.state === 'suspended') audioCtx.resume();
-          if (isMusicPlaying) return;
-          isMusicPlaying = true;
-          updateMusicUI();
           playNextNote();
         } catch (e) { /* ignore audio block */ }
+      }
+
+      function startMusic() {
+        if (isMusicPlaying) return;
+        isMusicPlaying = true;
+        updateMusicUI();
+
+        const bgAudio = document.getElementById('bg-music');
+        if (bgAudio && !bgAudio._failed) {
+          const playPromise = bgAudio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              if (isMusicPlaying) startFallbackMelody();
+            });
+          }
+        } else {
+          startFallbackMelody();
+        }
       }
 
       function stopMusic() {
         isMusicPlaying = false;
         clearTimeout(melodyTimer);
+        const bgAudio = document.getElementById('bg-music');
+        if (bgAudio) {
+          try { bgAudio.pause(); } catch (e) { /* ignore */ }
+        }
         updateMusicUI();
       }
 
@@ -755,7 +777,7 @@
           "• Fathir Mirza Mursalim (Putra ke-2)\n" +
           "• Rayyan Fahreza Mursalim (Putra ke-3)\n\n" +
           "Hari/Tgl: Minggu, 27 Desember 2026\n" +
-          "Waktu: 10.00 WIB – Selesai\n" +
+          "Waktu: 08.00 WIB – Selesai\n" +
           "Tempat: Kediaman Keluarga Bapak Agus Mursalim & Ibu Eva Suryani, Bekasi\n" +
           "Google Maps: " + GMAPS_URL + "\n\n" +
           "Tautan Undangan: " + link;
@@ -770,7 +792,7 @@
           'BEGIN:VEVENT',
           'UID:walimatul-khitan-fathir-rayyan-2026@mursalim',
           'DTSTAMP:20261208T020000Z',
-          'DTSTART:20261227T020000Z',
+          'DTSTART:20261227T010000Z',
           'DTEND:20261227T060000Z',
           'SUMMARY:Walimatul Khitan Fathir Mirza Mursalim & Rayyan Fahreza Mursalim',
           'LOCATION:Rumah Kediaman Bapak Agus Mursalim & Ibu Eva Suryani, Bekasi',
@@ -811,7 +833,7 @@
       document.getElementById('copy-event-btn').addEventListener('click', function () {
         const info =
           'Walimatul Khitan Fathir Mirza Mursalim & Rayyan Fahreza Mursalim\n' +
-          'Minggu, 27 Desember 2026 | 10.00 WIB – Selesai\n' +
+          'Minggu, 27 Desember 2026 | 08.00 WIB – Selesai\n' +
           'Kediaman Keluarga Bapak Agus Mursalim & Ibu Eva Suryani, Bekasi\n' +
           'Google Maps: ' + GMAPS_URL;
         copyText(info, 'Info acara berhasil disalin!');
@@ -898,6 +920,14 @@
         L.marker([HOME_LAT, HOME_LNG]).addTo(homeMap)
           .bindPopup('<strong>Kediaman Keluarga</strong><br>Bapak Agus Mursalim &amp; Ibu Eva Suryani<br>Bekasi')
           .openPopup();
+      }
+
+      const bgAudioEl = document.getElementById('bg-music');
+      if (bgAudioEl) {
+        bgAudioEl.src = 'musik.mp3';
+        bgAudioEl.addEventListener('error', function () {
+          bgAudioEl._failed = true;
+        });
       }
 
       // Init
